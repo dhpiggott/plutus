@@ -385,7 +385,7 @@ lazy val main = projectMatrix
   .settings(
     libraryDependencies ++= Seq(
       "co.fs2" %%% "fs2-io" % "3.16.0",
-      "org.gnieh" %%% "fs2-data-csv" % "1.14.1",
+      "org.gnieh" %%% "fs2-data-csv" % "1.15.0",
       "com.disneystreaming.smithy4s" %%% "smithy4s-core" % smithy4sVersion.value,
       "com.disneystreaming.smithy4s" %%% "smithy4s-http4s" % smithy4sVersion.value,
       "com.disneystreaming.smithy4s" %%% "smithy4s-json" % smithy4sVersion.value,
