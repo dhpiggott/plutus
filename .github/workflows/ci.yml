@@ -11,6 +11,9 @@ concurrency:
   # that populate the caches every other run restores from.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build

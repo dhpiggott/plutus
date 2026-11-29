@@ -7,20 +7,22 @@ name := "plutus"
 
 scalaVersion := scala3Version
 
-// The root project has no sources, and scalafix would fail on it all the same:
-// it resolves every rule `.scalafix.conf` names before looking for files, and
-// `DefinitionOrder` is only on the modules' `ScalafixConfig` classpaths.
-Compile / scalafix / skip := true
-Test / scalafix / skip := true
-
 inThisBuild(
   Seq(
-    semanticdbEnabled := true
+    semanticdbEnabled := true,
+    // The definition-order rule from CLAUDE.md's conventions, which
+    // `.scalafix.conf` runs over every module. It is a snapshot until the
+    // rule's first release, and Central serves snapshots from a repository of
+    // their own.
+    scalafixDependencies +=
+      "io.github.dhpiggott" %% "scalafix-definition-order" % "0.0.0+3-bdfb61ca-SNAPSHOT",
+    scalafixResolvers += coursierapi.MavenRepository.of(
+      "https://central.sonatype.com/repository/maven-snapshots/"
+    )
   )
 )
 
 lazy val keychain = projectMatrix
-  .dependsOn(scalafixRules % ScalafixConfig)
   .settings(
     libraryDependencies += "org.typelevel" %%% "cats-effect" % "3.7.1"
   )
@@ -33,6 +35,7 @@ lazy val keychain = projectMatrix
     // otherwise run on a row that has no use for its output.
     configure = _.enablePlugins(JextractPlugin)
       .settings(
+        jextractBinaryOneAtATime,
         // Emptied for Test, here and in the three other FFI rows: both
         // JextractPlugin and BindgenPlugin register their codegen under
         // `Compile` *and* `Test`, each reading `<config> / *Bindings`. Nothing
@@ -217,11 +220,10 @@ lazy val keychain = projectMatrix
   )
 
 lazy val porcupine = projectMatrix
-  .dependsOn(scalafixRules % ScalafixConfig)
   .settings(
     libraryDependencies ++= Seq(
       "org.typelevel" %%% "cats-effect" % "3.7.1",
-      "co.fs2" %%% "fs2-core" % "3.14.0",
+      "co.fs2" %%% "fs2-core" % "3.16.0",
       "org.scodec" %%% "scodec-bits" % "1.2.5"
     )
   )
@@ -231,6 +233,7 @@ lazy val porcupine = projectMatrix
     axisValues = Seq.empty,
     configure = _.enablePlugins(JextractPlugin)
       .settings(
+        jextractBinaryOneAtATime,
         // Emptied for Test for the reason given in `keychain`.
         Test / jextractBindings := Seq.empty,
         jextractBindings += {
@@ -388,19 +391,18 @@ def requireJextractBindings(pkg: String) = Def.task {
 lazy val main = projectMatrix
   .enablePlugins(BuildInfoPlugin, Smithy4sCodegenPlugin)
   .dependsOn(keychain, porcupine)
-  .dependsOn(scalafixRules % ScalafixConfig)
   .settings(
     libraryDependencies ++= Seq(
-      "co.fs2" %%% "fs2-io" % "3.14.0",
-      "org.gnieh" %%% "fs2-data-csv" % "1.14.1",
+      "co.fs2" %%% "fs2-io" % "3.16.0",
+      "org.gnieh" %%% "fs2-data-csv" % "1.15.0",
       "com.disneystreaming.smithy4s" %%% "smithy4s-core" % smithy4sVersion.value,
       "com.disneystreaming.smithy4s" %%% "smithy4s-http4s" % smithy4sVersion.value,
       "com.disneystreaming.smithy4s" %%% "smithy4s-json" % smithy4sVersion.value,
       "com.disneystreaming.smithy4s" %%% "smithy4s-xml" % smithy4sVersion.value,
       "com.lihaoyi" %%% "fansi" % "0.5.1",
       "com.monovore" %%% "decline-effect" % "2.6.2",
-      "org.http4s" %%% "http4s-ember-client" % "0.23.38",
-      "org.http4s" %%% "http4s-ember-server" % "0.23.38",
+      "org.http4s" %%% "http4s-ember-client" % "0.23.39",
+      "org.http4s" %%% "http4s-ember-server" % "0.23.39",
       "tech.neander" %%% "cue4s" % "0.0.13"
     ),
     buildInfoKeys := Seq[BuildInfoKey](
@@ -492,72 +494,20 @@ lazy val bindgenWithoutCrashRecovery = bindgenBinary := {
   wrapper
 }
 
-// The definition-order rule from CLAUDE.md's conventions, which
-// `.scalafix.conf` runs over every module. Scalafix loads a rule from the
-// `ScalafixConfig` classpath of the project it is checking, which is why each
-// module depends on this one in that configuration, and a rule has to be
-// compiled for the Scala 2.13 that scalafix itself runs on. Scalafix is
-// disabled here, since the rule isn't on this project's own `ScalafixConfig`
-// classpath, and so is SemanticDB, which only scalafix reads.
-lazy val scalafixRules = project
-  .in(file("scalafix-rules"))
-  .disablePlugins(ScalafixPlugin)
-  .settings(
-    scalaVersion := _root_.scalafix.sbt.BuildInfo.scala213,
-    semanticdbEnabled := false,
-    libraryDependencies +=
-      "ch.epfl.scala" %% "scalafix-core" % scalafixCoreVersion
-  )
+// sbt-jextract defines `jextractBinary` on each row but downloads into one
+// build-wide cache directory, unpacking there unless a binary is already in
+// place, and nothing stops two rows doing it at once. On a cold cache both JVM
+// rows start the ~150MB download together, the second truncates the archive
+// the first is unpacking, and tar fails one of them (#110's first CI run, after
+// the Actions cache had expired). With one at a time, whichever row runs
+// second finds the binary the first unpacked and skips the download.
+lazy val jextractBinaryOneAtATime =
+  jextractBinary := jextractBinary.tag(JextractDownload).value
 
-lazy val scalafixCoreVersion = _root_.scalafix.sbt.BuildInfo.scalafixVersion
+lazy val JextractDownload = Tags.Tag("jextract-download")
 
-// DefinitionOrder's tests, run by scalafix's testkit: each file under
-// scalafix-tests/input is compiled with SemanticDB, run through the rule, and
-// compared with the file of the same name under scalafix-tests/output (or, if
-// there is none, expected to come out unchanged). The fixtures are written to
-// be out of order and to trip warnings, so scalafix, scalafmt (see
-// .scalafmt.conf) and fatal warnings all stay off them.
-lazy val scalafixInput = project
-  .in(file("scalafix-tests/input"))
-  .disablePlugins(ScalafixPlugin)
-  .settings(
-    scalaVersion := scala3Version,
-    scalacOptions ~= (_.filterNot(Set("-Werror", "-Xfatal-warnings")))
-  )
-
-lazy val scalafixOutput = project
-  .in(file("scalafix-tests/output"))
-  .disablePlugins(ScalafixPlugin)
-  .settings(
-    scalaVersion := scala3Version,
-    semanticdbEnabled := false,
-    scalacOptions ~= (_.filterNot(Set("-Werror", "-Xfatal-warnings")))
-  )
-
-lazy val scalafixTests = project
-  .in(file("scalafix-tests/unit"))
-  .enablePlugins(_root_.scalafix.sbt.ScalafixTestkitPlugin)
-  .dependsOn(scalafixRules)
-  .settings(
-    scalaVersion := _root_.scalafix.sbt.BuildInfo.scala213,
-    semanticdbEnabled := false,
-    Compile / scalafix / skip := true,
-    Test / scalafix / skip := true,
-    libraryDependencies +=
-      ("ch.epfl.scala" % "scalafix-testkit" % scalafixCoreVersion % Test)
-        .cross(CrossVersion.full),
-    scalafixTestkitOutputSourceDirectories :=
-      (scalafixOutput / Compile / unmanagedSourceDirectories).value,
-    scalafixTestkitInputSourceDirectories :=
-      (scalafixInput / Compile / unmanagedSourceDirectories).value,
-    scalafixTestkitInputClasspath :=
-      (scalafixInput / Compile / fullClasspath).value,
-    scalafixTestkitInputScalacOptions :=
-      (scalafixInput / Compile / scalacOptions).value,
-    scalafixTestkitInputScalaVersion :=
-      (scalafixInput / Compile / scalaVersion).value
-  )
+Global / concurrentRestrictions += Tags.limit(JextractDownload, 1)
 
 lazy val scala3Versions = Seq(scala3Version)
 
-lazy val scala3Version = "3.10.0"
+lazy val scala3Version = "3.10.1"
