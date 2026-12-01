@@ -11,14 +11,9 @@ inThisBuild(
   Seq(
     semanticdbEnabled := true,
     // The definition-order rule from CLAUDE.md's conventions, which
-    // `.scalafix.conf` runs over every module. It is a snapshot until the
-    // rule's first release, and Central serves snapshots from a repository of
-    // their own.
+    // `.scalafix.conf` runs over every module.
     scalafixDependencies +=
-      "io.github.dhpiggott" %% "scalafix-definition-order" % "0.0.0+3-bdfb61ca-SNAPSHOT",
-    scalafixResolvers += coursierapi.MavenRepository.of(
-      "https://central.sonatype.com/repository/maven-snapshots/"
-    )
+      "io.github.dhpiggott" %% "scalafix-definition-order" % "0.1.0"
   )
 )
 
