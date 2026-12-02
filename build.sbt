@@ -171,6 +171,7 @@ lazy val keychain = projectMatrix
     axisValues = Seq.empty,
     configure = _.enablePlugins(BindgenPlugin)
       .settings(
+        undeclaredDependenciesCheckedOnJvmOnly,
         // Emptied for Test for the reason given on the JVM row above.
         Test / bindgenBindings := Seq.empty,
         bindgenWithoutCrashRecovery,
@@ -217,7 +218,11 @@ lazy val keychain = projectMatrix
 lazy val porcupine = projectMatrix
   .settings(
     libraryDependencies ++= Seq(
+      "org.typelevel" %%% "cats-core" % "2.13.0",
       "org.typelevel" %%% "cats-effect" % "3.7.1",
+      "org.typelevel" %%% "cats-effect-kernel" % "3.7.1",
+      "org.typelevel" %%% "cats-effect-std" % "3.7.1",
+      "org.typelevel" %%% "cats-kernel" % "2.13.0",
       "co.fs2" %%% "fs2-core" % "3.16.0",
       "org.scodec" %%% "scodec-bits" % "1.2.5"
     )
@@ -331,6 +336,7 @@ lazy val porcupine = projectMatrix
     configure = _.enablePlugins(BindgenPlugin, VcpkgNativePlugin)
       .settings(
         vcpkgDependencies := VcpkgDependencies("sqlite3"),
+        undeclaredDependenciesCheckedOnJvmOnly,
         // Emptied for Test for the reason given in `keychain`.
         Test / bindgenBindings := Seq.empty,
         bindgenWithoutCrashRecovery,
@@ -388,16 +394,33 @@ lazy val main = projectMatrix
   .dependsOn(keychain, porcupine)
   .settings(
     libraryDependencies ++= Seq(
+      "co.fs2" %%% "fs2-core" % "3.16.0",
       "co.fs2" %%% "fs2-io" % "3.16.0",
+      "com.comcast" %%% "ip4s-core" % "3.8.0",
       "org.gnieh" %%% "fs2-data-csv" % "1.15.0",
+      "org.gnieh" %%% "fs2-data-text" % "1.15.0",
+      "org.gnieh" %%% "fs2-data-xml" % "1.15.0",
+      "com.disneystreaming.smithy4s" %%% "smithy4s-cats" % smithy4sVersion.value,
       "com.disneystreaming.smithy4s" %%% "smithy4s-core" % smithy4sVersion.value,
       "com.disneystreaming.smithy4s" %%% "smithy4s-http4s" % smithy4sVersion.value,
+      "com.disneystreaming.smithy4s" %%% "smithy4s-http4s-kernel" % smithy4sVersion.value,
       "com.disneystreaming.smithy4s" %%% "smithy4s-json" % smithy4sVersion.value,
       "com.disneystreaming.smithy4s" %%% "smithy4s-xml" % smithy4sVersion.value,
       "com.lihaoyi" %%% "fansi" % "0.5.1",
+      "com.monovore" %%% "decline" % "2.6.2",
       "com.monovore" %%% "decline-effect" % "2.6.2",
+      "org.http4s" %%% "http4s-client" % "0.23.39",
+      "org.http4s" %%% "http4s-core" % "0.23.39",
+      "org.http4s" %%% "http4s-dsl" % "0.23.39",
       "org.http4s" %%% "http4s-ember-client" % "0.23.39",
       "org.http4s" %%% "http4s-ember-server" % "0.23.39",
+      "org.http4s" %%% "http4s-server" % "0.23.39",
+      "org.typelevel" %%% "case-insensitive" % "1.5.0",
+      "org.typelevel" %%% "cats-core" % "2.13.0",
+      "org.typelevel" %%% "cats-effect" % "3.7.1",
+      "org.typelevel" %%% "cats-effect-kernel" % "3.7.1",
+      "org.typelevel" %%% "cats-effect-std" % "3.7.1",
+      "org.typelevel" %%% "cats-kernel" % "2.13.0",
       "tech.neander" %%% "cue4s" % "0.0.13"
     ),
     buildInfoKeys := Seq[BuildInfoKey](
@@ -445,6 +468,7 @@ lazy val main = projectMatrix
     configure = _.enablePlugins(VcpkgNativePlugin)
       .settings(
         vcpkgDependencies := VcpkgDependencies("sqlite3"),
+        undeclaredDependenciesCheckedOnJvmOnly,
         // Append rather than replace: VcpkgNativePlugin has already injected
         // `-L<vcpkg-install>/lib -lsqlite3 -pthread`, which a bare
         // `withLinkingOptions(Seq(...))` would discard.
@@ -462,6 +486,17 @@ lazy val main = projectMatrix
         )
       )
   )
+
+// sbt-explicit-dependencies compares the modules on the classpath with
+// `libraryDependencies` by name, and on a Native row it gets that wrong both
+// ways: a `%%%` declaration resolves as `fs2-core_native0.5`, which it fails
+// to match with the `fs2-core` it was declared as, and it also reports the
+// Scala Native runtime (`nativelib`, `clib`, `posixlib`), which the
+// platform supplies rather than anything here declaring. Every `%%%`
+// declaration is shared by both rows, so the JVM rows' check covers them, and
+// on the Native rows it is turned off by filtering out every module.
+lazy val undeclaredDependenciesCheckedOnJvmOnly =
+  undeclaredCompileDependenciesFilter := ((_: ModuleID) => false)
 
 // Runs sn-bindgen with libclang's crash recovery turned off. With it on, a few
 // percent of runs die on a SIGBUS at address 0 while libclang parses the

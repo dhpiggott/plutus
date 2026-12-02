@@ -4,6 +4,7 @@ addSbtPlugin(
 )
 addSbtPlugin("com.eed3si9n" % "sbt-buildinfo" % "0.14.0")
 addSbtPlugin("com.eed3si9n" % "sbt-projectmatrix" % "0.11.0")
+addSbtPlugin("com.github.cb372" % "sbt-explicit-dependencies" % "0.3.1")
 addSbtPlugin("com.github.sbt" % "sbt-dynver" % "5.2.0")
 addSbtPlugin("com.indoorvivants" % "bindgen-sbt-plugin" % "0.4.5")
 addSbtPlugin("com.indoorvivants" % "sbt-jextract" % "0.1.1")
