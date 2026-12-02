@@ -58,7 +58,7 @@ That accounts for SIGBUS, address 0, "in user thread" rather than main, more cra
 
 ## Declared dependencies
 
-Every module declares, in its own `libraryDependencies`, each library its sources compile against. `undeclaredCompileDependenciesTest`, from cb372's sbt-explicit-dependencies, fails `verify.sh` when one only arrives transitively, such as cats-core through cats-effect. It runs on every row, so a row-only import still has to be declared somewhere that row sees. It is the sbt 1 stand-in for `dependencyMode := DependencyMode.direct`, proposed for sbt 2 in sbt/sbt#8942; once Plutus is on an sbt that has that setting, it replaces the plugin and makes the compiler enforce the rule. Unused declarations are not checked.
+Every module declares, in its own `libraryDependencies`, each library its sources compile against. `undeclaredCompileDependenciesTest`, from cb372's sbt-explicit-dependencies, fails `verify.sh` when one only arrives transitively, such as cats-core through cats-effect. It checks the JVM rows only (`undeclaredDependenciesCheckedOnJvmOnly` in `build.sbt` filters out everything on the Native ones, where the plugin can't match a `%%%` declaration to its `_native0.5` artifact), which covers every declaration because they're all shared by both rows. An import only a Native source makes isn't checked. It is the sbt 1 stand-in for `dependencyMode := DependencyMode.direct`, proposed for sbt 2 in sbt/sbt#8942; once Plutus is on an sbt that has that setting, it replaces the plugin and makes the compiler enforce the rule. Unused declarations are not checked.
 
 ## Smithy codegen output
 
