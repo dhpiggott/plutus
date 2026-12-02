@@ -9,7 +9,11 @@ scalaVersion := scala3Version
 
 inThisBuild(
   Seq(
-    semanticdbEnabled := true
+    semanticdbEnabled := true,
+    // The definition-order rule from CLAUDE.md's conventions, which
+    // `.scalafix.conf` runs over every module.
+    scalafixDependencies +=
+      "io.github.dhpiggott" %% "scalafix-definition-order" % "0.1.0"
   )
 )
 

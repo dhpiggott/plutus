@@ -1,9 +1,5 @@
 .bloop/
 .bsp/
-.claude/
 .metals/
-.sbt/
-.smithy.lsp.log
-metals.sbt
 target/
 *.ofx
