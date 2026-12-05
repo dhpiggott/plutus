@@ -14,7 +14,7 @@ When a change touches code, build configuration, or smithy IDL that's reachable 
 sbt 'main3/compile' 'mainNative3/compile'
 ```
 
-There are no tests in the repo — `sbt test` is a no-op, and there is no `src/test` directory in any module. `.github/scripts/verify.sh` is the whole verification story: `scalafmtCheckAll`, `scalafmtSbtCheck`, a bare `compile` (the root project aggregates every row, so this covers both platforms and survives a new module), and `scalafixAll --check`, which also checks the definition order (see *Conventions*). Prefer running it over hand-assembling sbt invocations, so that what you check locally is what CI checks — on a Mac, that is: in a cloud session nothing builds, and CI is the only check there is (see *Working from a Claude Code cloud session*).
+There are no tests in the repo — `sbt test` is a no-op, and there is no `src/test` directory in any module. `.github/scripts/verify.sh` is the whole verification story: `scalafmtCheckAll`, `scalafmtSbtCheck`, a bare `compile` (the root project aggregates every row, so this covers both platforms and survives a new module), `scalafixAll --check`, which also checks the definition order (see *Conventions*), and `undeclaredCompileDependenciesTest` (see *Declared dependencies*). Prefer running it over hand-assembling sbt invocations, so that what you check locally is what CI checks — on a Mac, that is: in a cloud session nothing builds, and CI is the only check there is (see *Working from a Claude Code cloud session*).
 
 `scalafmtCheckAll` does not cover `build.sbt` or `project/` — those are what `scalafmtSbtCheck` is for, and `.scalafmt.conf` has an `sbt1` `fileOverride` for them.
 
@@ -55,6 +55,10 @@ The GC's part was tested with `probe.yml`, 1,000 runs per row, four at a time, u
 With no collections there were no crashes, and 44 of the 47 crashes at the defaults came while a collection was in progress. Even with collections running constantly, there were none with crash recovery off. Step 3 is still read from the source rather than observed directly.
 
 That accounts for SIGBUS, address 0, "in user thread" rather than main, more crashes under load (a GC pause is likelier to land during the parse), no effect from `LIBCLANG_NOTHREADS`, and 0.4.5 reporting `Unhandled signal 10 … address 0x0` instead but still dying. Disabling crash recovery means Scala Native's handler is never replaced, and loses nothing: sn-bindgen exits on a libclang crash either way. The plugin starts the binary with sbt's own environment and has no setting for extra variables, which is why the fix is a wrapper script installed as `bindgenBinary` on both Native FFI rows rather than an `env:` in CI, and why it covers local builds too. indoorvivants/sn-bindgen#416 fixes it upstream by calling `clang_toggleCrashRecovery(0)` straight after `clang_createIndex` (a build of it ran 1,000 times with no crash, against 16 for 0.4.5); the wrapper can go once a release carries it.
+
+## Declared dependencies
+
+Every module declares, in its own `libraryDependencies`, each library its sources compile against. `undeclaredCompileDependenciesTest`, from cb372's sbt-explicit-dependencies, fails `verify.sh` when one only arrives transitively, such as cats-core through cats-effect. It checks the JVM rows only (`undeclaredDependenciesCheckedOnJvmOnly` in `build.sbt` filters out everything on the Native ones, where the plugin can't match a `%%%` declaration to its `_native0.5` artifact), which covers every declaration because they're all shared by both rows. An import only a Native source makes isn't checked. It is the sbt 1 stand-in for `dependencyMode := DependencyMode.direct`, proposed for sbt 2 in sbt/sbt#8942; once Plutus is on an sbt that has that setting, it replaces the plugin and makes the compiler enforce the rule. Unused declarations are not checked.
 
 ## Smithy codegen output
 
