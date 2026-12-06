@@ -34,10 +34,11 @@ lazy val keychain = projectMatrix
         // Emptied for Test, here and in the three other FFI rows: both
         // JextractPlugin and BindgenPlugin register their codegen under
         // `Compile` *and* `Test`, each reading `<config> / *Bindings`. Nothing
-        // consumes the Test-scope output — there are no test sources — so all
-        // it does is regenerate every binding a second time, concurrently with
-        // the Compile run and, for the two rows that generate their header
-        // below, writing that header while the other process is reading it.
+        // consumes the Test-scope output — test sources call the Compile
+        // bindings, which are already on their classpath — so all it does is
+        // regenerate every binding a second time, concurrently with the
+        // Compile run and, for the two rows that generate their header below,
+        // writing that header while the other process is reading it.
         //
         // This used to be blamed for sn-bindgen crashing with "Unrecoverable
         // NullPointerException in user thread", but that crash turned out to
@@ -174,6 +175,20 @@ lazy val keychain = projectMatrix
         undeclaredDependenciesCheckedOnJvmOnly,
         // Emptied for Test for the reason given on the JVM row above.
         Test / bindgenBindings := Seq.empty,
+        // The frameworks behind the generated bindings' C wrappers. `main`
+        // names them too, for its own binary; this is for the row's test
+        // binary, which has no tests but still links every wrapper, reachable
+        // or not.
+        nativeConfig ~= (nativeConfig =>
+          nativeConfig.withLinkingOptions(
+            nativeConfig.linkingOptions ++ Seq(
+              "-framework",
+              "CoreFoundation",
+              "-framework",
+              "Security"
+            )
+          )
+        ),
         bindgenWithoutCrashRecovery,
         bindgenBindings += {
           // sn-bindgen filters out declarations from headers that clang tags as
@@ -217,6 +232,7 @@ lazy val keychain = projectMatrix
 
 lazy val porcupine = projectMatrix
   .settings(
+    testDependencies,
     libraryDependencies ++= Seq(
       "org.typelevel" %%% "cats-core" % "2.13.0",
       "org.typelevel" %%% "cats-effect" % "3.7.1",
@@ -317,6 +333,10 @@ lazy val porcupine = projectMatrix
               )
             )
         },
+        // Forked so the suites load sqlite3 the way `main3/run` does, with
+        // native access enabled, rather than inside sbt's own JVM.
+        Test / fork := true,
+        Test / javaOptions += "--enable-native-access=ALL-UNNAMED",
         jextractMode := JextractMode.ResourceGenerator,
         // The same guard as `keychain`, for the same reason.
         Compile / sourceGenerators += requireJextractBindings(
@@ -393,6 +413,7 @@ lazy val main = projectMatrix
   .enablePlugins(BuildInfoPlugin, Smithy4sCodegenPlugin)
   .dependsOn(keychain, porcupine)
   .settings(
+    testDependencies,
     libraryDependencies ++= Seq(
       "co.fs2" %%% "fs2-core" % "3.16.0",
       "co.fs2" %%% "fs2-io" % "3.16.0",
@@ -486,6 +507,15 @@ lazy val main = projectMatrix
         )
       )
   )
+
+// munit-cats-effect brings munit with it, but both are declared, because the
+// suites call both (see CLAUDE.md on declared dependencies). Shared by both
+// platform rows of every module with tests: the rows read the calendar date
+// and reach sqlite3 differently, so each is tested on its own.
+lazy val testDependencies = libraryDependencies ++= Seq(
+  "org.scalameta" %%% "munit" % "1.3.6" % Test,
+  "org.typelevel" %%% "munit-cats-effect" % "2.2.1" % Test
+)
 
 // sbt-explicit-dependencies compares the modules on the classpath with
 // `libraryDependencies` by name, and on a Native row it gets that wrong both
