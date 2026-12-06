@@ -39,12 +39,12 @@ class NeutralPostDateSuite extends munit.FunSuite:
       Instant.parse("2026-12-04T10:59:00Z")
     )
 
-  test("a neutral post date reads as the same date from UTC-11 to UTC+12"):
+  test("a neutral post date reads as the same date from UTC-10 to UTC+13"):
     val postDate =
       inMachineZone("UTC")(
         neutralPostDate(Instant.parse("2026-03-14T00:00:00Z"))
       )
-    (-11 to 12).foreach: hours =>
+    (-10 to 13).foreach: hours =>
       assertEquals(
         postDate.atOffset(ZoneOffset.ofHours(hours)).toLocalDate.toString,
         "2026-03-14",

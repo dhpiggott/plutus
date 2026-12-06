@@ -175,6 +175,20 @@ lazy val keychain = projectMatrix
         undeclaredDependenciesCheckedOnJvmOnly,
         // Emptied for Test for the reason given on the JVM row above.
         Test / bindgenBindings := Seq.empty,
+        // The frameworks behind the generated bindings' C wrappers. `main`
+        // names them too, for its own binary; this is for the row's test
+        // binary, which has no tests but still links every wrapper, reachable
+        // or not.
+        nativeConfig ~= (nativeConfig =>
+          nativeConfig.withLinkingOptions(
+            nativeConfig.linkingOptions ++ Seq(
+              "-framework",
+              "CoreFoundation",
+              "-framework",
+              "Security"
+            )
+          )
+        ),
         bindgenWithoutCrashRecovery,
         bindgenBindings += {
           // sn-bindgen filters out declarations from headers that clang tags as
