@@ -23,7 +23,7 @@ object Sqlite:
         sqlite3_bind_blob64(
           stmt,
           i,
-          value.at(0),
+          pointerTo(value),
           sqlite_uint64(value.length.toULong),
           null
         )
@@ -40,7 +40,15 @@ object Sqlite:
       val b = value.getBytes
       bindRefs = b :: bindRefs
       guard(db):
-        sqlite3_bind_text(stmt, i, b.at(0), b.length, null)
+        sqlite3_bind_text(stmt, i, pointerTo(b), b.length, null)
+
+    // Array.at checks its index, so an empty array has no element to point
+    // at: binding "" or an empty blob threw ArrayIndexOutOfBoundsException
+    // (SqliteSuite). A NULL pointer won't do either, since sqlite binds NULL
+    // for it rather than an empty value. At length 0 sqlite reads nothing, so
+    // any other pointer does.
+    private def pointerTo(bytes: Array[Byte]): Ptr[Byte] =
+      if bytes.isEmpty then c"" else bytes.at(0)
 
     def close(): Unit = guard(db)(sqlite3_finalize(stmt))
 
