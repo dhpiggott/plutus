@@ -78,8 +78,9 @@ def neutralPostDate(instant: Instant): Instant =
 // UTC on its date (NEUTRAL_TIME_STR in libgnucash/engine/gnc-date.h, applied
 // by xaccTransSetDatePostedSecsNormalized, which the register and the OFX
 // importer both go through). The point is that 10:59Z has enough slack either
-// side to render as the same calendar day anywhere from UTC-11 to UTC+12, so a
-// book reads the same wherever it's opened. Writing the real clock time
+// side to render as the same calendar day anywhere from UTC-10 to UTC+13, so a
+// book reads the same wherever it's opened (UTC-11 sees the day before, UTC+14
+// the day after). Writing the real clock time
 // instead would give rows near midnight no slack at all — a 23:30Z purchase
 // would show as the next day east of UTC — and would interleave imported rows
 // with hand-entered ones by an artefact rather than by anything meaningful,
