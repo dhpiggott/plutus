@@ -19,7 +19,7 @@ inThisBuild(
 
 lazy val keychain = projectMatrix
   .settings(
-    libraryDependencies += "org.typelevel" %%% "cats-effect" % "3.7.1"
+    libraryDependencies += "org.typelevel" %%% "cats-effect" % "3.7.2"
   )
   .jvmPlatform(
     scalaVersions = scala3Versions,
@@ -219,9 +219,9 @@ lazy val porcupine = projectMatrix
   .settings(
     libraryDependencies ++= Seq(
       "org.typelevel" %%% "cats-core" % "2.13.0",
-      "org.typelevel" %%% "cats-effect" % "3.7.1",
-      "org.typelevel" %%% "cats-effect-kernel" % "3.7.1",
-      "org.typelevel" %%% "cats-effect-std" % "3.7.1",
+      "org.typelevel" %%% "cats-effect" % "3.7.2",
+      "org.typelevel" %%% "cats-effect-kernel" % "3.7.2",
+      "org.typelevel" %%% "cats-effect-std" % "3.7.2",
       "org.typelevel" %%% "cats-kernel" % "2.13.0",
       "co.fs2" %%% "fs2-core" % "3.16.0",
       "org.scodec" %%% "scodec-bits" % "1.2.5"
@@ -417,9 +417,9 @@ lazy val main = projectMatrix
       "org.http4s" %%% "http4s-server" % "0.23.39",
       "org.typelevel" %%% "case-insensitive" % "1.5.0",
       "org.typelevel" %%% "cats-core" % "2.13.0",
-      "org.typelevel" %%% "cats-effect" % "3.7.1",
-      "org.typelevel" %%% "cats-effect-kernel" % "3.7.1",
-      "org.typelevel" %%% "cats-effect-std" % "3.7.1",
+      "org.typelevel" %%% "cats-effect" % "3.7.2",
+      "org.typelevel" %%% "cats-effect-kernel" % "3.7.2",
+      "org.typelevel" %%% "cats-effect-std" % "3.7.2",
       "org.typelevel" %%% "cats-kernel" % "2.13.0",
       "tech.neander" %%% "cue4s" % "0.0.13"
     ),
